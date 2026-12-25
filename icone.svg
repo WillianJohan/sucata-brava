@@ -1,1 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#39a6b0"/><circle cx="46" cy="17" r="8" fill="#fff1c9"/><path d="M0 46q16-8 32-3t32-2v23H0z" fill="#e8a05c"/><g stroke="#24161a" stroke-width="3" stroke-linejoin="round"><path d="M8 40l14-12 12-3 22 9-20 8z" fill="#ff6a3d"/><path d="M14 27l16 3-4 5-14-2z" fill="#c9bfae"/><path d="M12 43l18 1-6 7-14-2z" fill="#8a8d90"/><path d="M30 28l8 1-4 4-7-1z" fill="#7fe3ee"/></g><path d="M9 38l-7-1 6 6z" fill="#ffd34d"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path fill="#181b1f" d="M12 0h40l12 12v40L52 64H12L0 52V12z"/>
+  <path fill="none" stroke="#e0a030" stroke-width="1.5" d="M13.5 3.5h37L60.500 13.500v37l-10 10h-37l-10-10v-37z"/>
+  <!-- nave de frente: asas, dois motores, casco chapeado e visor -->
+  <path fill="#6d7278" d="M4 39l15-8 4 5-17 8zM60 39l-15-8-4 5 17 8z"/>
+  <path fill="#a9adb0" d="M20 24l7-7h10l7 7 3 13-8 9H25l-8-9z"/>
+  <path fill="#80858b" d="M32 17h5l7 7 3 13-8 9h-7z"/>
+  <path fill="#181b1f" d="M24 27h16l-2 6H26z"/>
+  <path fill="#e0a030" d="M26 29h12l-.8 2.5H26.800z"/>
+  <g fill="#3b4046" stroke="#c9ccce" stroke-width="1.5">
+    <path d="M12 33h7l4 4v8l-4 4h-7l-4-4v-8zM45 33h7l4 4v8l-4 4h-7l-4-4v-8z"/>
+  </g>
+  <path fill="#e0a030" d="M13 38h5l2 2v3l-2 2h-5l-2-2v-3zM46 38h5l2 2v3l-2 2h-5l-2-2v-3z"/>
+  <path fill="#e9e2d0" d="M29 46h6l-1 5h-4z"/>
+  <path fill="none" stroke="#181b1f" stroke-width="1" d="M22 39h20M32 33v13"/>
+</svg>
