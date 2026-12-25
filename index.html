@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#24161a">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com">
+  <meta name="description" content="Corrida de naves de sucata rente ao chão. Escolha a nave, as armas e corra sozinho ou com amigos.">
+  <meta property="og:title" content="Sucata Brava">
+  <meta property="og:description" content="Corrida de naves de sucata, no navegador. Só o nome e bora.">
+  <title>Sucata Brava</title>
+  <link rel="icon" href="icone.svg">
+  <link rel="modulepreload" href="vendor/three/three.core.js">
+  <link rel="stylesheet" href="tela/estilo.css">
+</head>
+<body>
+  <canvas id="jogo"></canvas>
+  <div id="painel" hidden></div>
+  <div id="telas"></div>
+  <script type="module" src="tela/principal.js"></script>
+</body>
+</html>
