@@ -8,6 +8,7 @@ const PULO = 14; // acima disto o colchão não alcança
 const MOLA = 7; // rapidez com que chega à altura pedida
 const RUMO = 0.29; // radianos de bico com o leme todo, numa nave de giro médio
 const LADO = 13; // m/s para o lado com o leme todo
+const ESQUIVA = 9; // e com a rolagem toda
 const ADERE = 9;
 const RAIO = 1.7, MEIA = 0.9; // tamanho da nave nas batidas
 const COLCHAO = 10; // a que distância da parede a asa começa a segurar
@@ -20,16 +21,22 @@ const n = [0, 1, 0];
 export const velocidade = (j) => Math.hypot(j.vx, j.vz);
 export const alturaPedida = (h) => CRUZEIRO + (h > 0 ? h * (ALTO - CRUZEIRO) : h * (CRUZEIRO - BAIXO));
 
-// Na ilha o comando é de subir e descer, e a nave fica na altura em que foi deixada. `nivel` é essa altura: rente ao chão ela
-// acompanha as ladeiras; lá em cima segue reta e só reage ao que vem pela frente
-const SOBE = 24, DESCE = 28, SOLTA = 9, FREIA = 44;
+// Na ilha a nave voa para onde o bico aponta. O comando diz o ângulo do bico (`nariz`, em radianos), não a pressa de mudá-lo: soltou, a
+// nave nivela sozinha e segue na altura em que está.
+// `nivel` é a altura que ela persegue: rente ao chão acompanha as ladeiras; lá em cima só reage ao que vem pela frente
+export const NARIZ = 0.9;
+const ERGUE = 2.3, SEGUE = 7, SOLTA = 9, DESCE = 46, FREIA = 90;
+const GAS = { pista: [0.4, 0.1], ilha: [0.5, 0.38] }; // quanto o freio tira e o acelerador põe na velocidade
 const reto = (nivel) => { const t = limitar((nivel - SOLTA) / 9, 0, 1); return t * t * (3 - 2 * t); };
 function nivelar(pista, j, superficie, dt) {
   const solto = reto(j.nivel);
   j.nivel -= (superficie - (j.base ?? superficie)) * solto;
   j.base = superficie;
+  j.nariz += limitar((j.sobe * NARIZ - j.nariz) * Math.min(1, SEGUE * dt), -ERGUE * dt, ERGUE * dt);
+  if (Math.abs(j.sobe) < 0.05 && Math.abs(j.nariz) < 0.09) j.nariz *= Math.exp(-14 * dt); // quase reto: firma logo, sem escorregar
+  let pede = Math.hypot(j.vx, j.vz) * Math.tan(j.nariz);
   // solto rente demais, volta à altura de cruzeiro
-  const pede = Math.abs(j.sobe) < 0.05 && j.nivel < CRUZEIRO ? Math.min(5, (CRUZEIRO - j.nivel) * 3) : j.sobe * (j.sobe > 0 ? SOBE : DESCE);
+  if (j.nivel < CRUZEIRO && j.sobe > -0.05 && pede < 5) pede = Math.max(pede, Math.min(5, (CRUZEIRO - j.nivel) * 3));
   j.taxa += limitar(pede - j.taxa, -FREIA * dt, FREIA * dt); // aos poucos, senão a nave passa do ponto e volta
   let min = BAIXO;
   if (solto) for (const s of [0.4, 0.8]) min = Math.max(min, pista.superficie(j.x + j.vx * s, j.z + j.vz * s, j.y) - superficie + (BAIXO + 2) * solto - s * 8);
@@ -38,10 +45,21 @@ function nivelar(pista, j, superficie, dt) {
   const quer = Math.min(max, Math.max(min, j.nivel + j.taxa * dt));
   j.taxa = limitar((quer - j.nivel) / dt, -DESCE, 46);
   j.nivel = Math.min(Math.max(BAIXO, max), j.nivel + j.taxa * dt);
+  // chão e céu devolvem o bico ao reto
+  if (j.nariz < 0 && j.nivel < min + 1.5 || j.nariz > 0 && j.nivel > max - 3) j.nariz *= Math.exp(-14 * dt);
   return solto;
 }
 
 const NA_ARENA = { vmax: 0.64, giro: 1.75, lado: 0.45, explode: 62 }; // sem pista o leme gira a nave, e ela anda mais devagar
+
+// perto do fim do mar a nave faz a volta sozinha, para o lado que estiver mais fácil
+const MARGEM = 48;
+function daVolta(pista, j) {
+  const longe = Math.hypot(j.x, j.z), perto = (longe - pista.dados.mar.fim + MARGEM) / 30;
+  if (perto <= 0) return 0;
+  const { f, r } = j.eixos, sai = (f[0] * j.x + f[2] * j.z) / longe;
+  return (j.x * r[0] + j.z * r[2] > 0 ? -1 : 1) * 3.4 * Math.min(1, perto) * limitar(sai + 0.35, 0, 1);
+}
 
 export function voar(m, j, dt) {
   const { pista } = m, { arena } = pista;
@@ -54,6 +72,9 @@ export function voar(m, j, dt) {
   j.leme += limitar((largada ? 0 : limitar(j.entrada.d, -1, 1)) - j.leme, -dt * 14, dt * 14);
   const quer = largada ? 0 : limitar(j.entrada.h, -1, 1);
   j.sobe += limitar(quer - j.sobe, -dt * 9, dt * 9);
+  j.gas += limitar((largada ? 0 : limitar(j.entrada.g, -1, 1)) - j.gas, -dt * 4, dt * 4);
+  j.rolo += limitar((largada ? 0 : limitar(j.entrada.r, -1, 1)) - j.rolo, -dt * 7, dt * 7);
+  const [freio, pe] = arena ? GAS.ilha : GAS.pista, gas = 1 + j.gas * (j.gas > 0 ? pe : freio), solta = 1 - 0.28 * j.gas; // devagar vira mais
   const faltaE = 1 - F[ASA_E], faltaD = 1 - F[ASA_D];
 
   pista.normal(j.x, j.z, n, j.y);
@@ -68,7 +89,7 @@ export function voar(m, j, dt) {
   if (apoio) {
     const alvo = Math.max(1.1, (arena ? j.nivel : alturaPedida(j.sobe)) - (faltaE + faltaD) * 0.45);
     const ladeira = -(n[0] * j.vx + n[2] * j.vz) / n[1]; // quanto o chão sobe por segundo debaixo da nave
-    ay = limitar(MOLA * MOLA * (alvo - j.altura) - 2 * MOLA * (j.vy - ladeira - (arena ? j.taxa : 0)), -48, 90);
+    ay = limitar(MOLA * MOLA * (alvo - j.altura) - 2 * MOLA * (j.vy - ladeira - (arena ? j.taxa : 0)), arena ? -FREIA : -48, 90);
   }
 
   // motores
@@ -81,7 +102,7 @@ export function voar(m, j, dt) {
   let fx = f[0], fz = f[2];
   let fh = Math.hypot(fx, fz) || 1; fx /= fh; fz /= fh;
   const v = Math.hypot(j.vx, j.vz);
-  const teto = j.dados.vmax * (arena ? NA_ARENA.vmax * (1 - 0.16 * Math.abs(j.leme)) : 1) * (j.frio > 0 ? 0.82 : 1) * j.ajuste * (1 + j.embalo) * (j.turbo > 0 ? 1.27 : 1) * (j.vacuo > 0 ? 1.05 : 1);
+  const teto = j.dados.vmax * gas * (arena ? NA_ARENA.vmax * (1 - 0.16 * Math.abs(j.leme)) * Math.cos(j.nariz) * (1 - 0.25 * Math.sin(j.nariz)) : 1) * (j.frio > 0 ? 0.82 : 1) * j.ajuste * (1 + j.embalo) * (j.turbo > 0 ? 1.27 : 1) * (j.vacuo > 0 ? 1.05 : 1);
   const vf = j.vx * fx + j.vz * fz;
   const toco = (faltaE + faltaD) * 0.05; // asa arrancada arrasta no ar
   let puxa = largada ? -vf * 4 : E + D + emergencia;
@@ -98,7 +119,7 @@ export function voar(m, j, dt) {
   const rh = Math.hypot(r[0], r[2]) || 1, rx = r[0] / rh, rz = r[2] / rh;
   const vl = j.vx * rx + j.vz * rz;
   const cola = ADERE * (0.8 + 0.1 * (F[ASA_E] + F[ASA_D])) * (solto ? 0.22 : 1) * (apoio ? 1 : 0.35);
-  const pedeLado = (j.leme * LADO * (arena ? NA_ARENA.lado : 1) * agil + puxao * 20) * Math.min(1, v / 40) * (largada ? 0 : 1);
+  const pedeLado = ((j.leme * LADO * (arena ? NA_ARENA.lado : 1) + j.rolo * ESQUIVA) * agil + puxao * 20) * Math.min(1, v / 40) * (largada ? 0 : 1);
   ax += (pedeLado - vl) * cola * rx; az += (pedeLado - vl) * cola * rz;
   if (v > 5) puxa += (vl * vl * cola / v) * 0.4;
   ax += fx * puxa; az += fz * puxa;
@@ -107,12 +128,12 @@ export function voar(m, j, dt) {
   const rumoPista = Math.atan2(f[2] * j.dx - f[0] * j.dz, f[0] * j.dx + f[2] * j.dz); // + = a nave aponta para a direita da pista
   j.contra = Math.abs(rumoPista) > 1.9;
   const firme = 14 * (0.6 + 0.4 * F[CAUDA]) * (solto ? 0.6 : 1);
-  const pedido = largada ? 0 : arena ? limitar(-(j.leme * NA_ARENA.giro * agil + puxao * 3), -2.6, 2.6) : limitar(7 * (rumoPista - (j.contra ? 0 : j.leme * RUMO * agil + puxao)), -2.3, 2.3);
+  const pedido = largada ? 0 : arena ? limitar(-(j.leme * NA_ARENA.giro * solta * agil + puxao * 3 + daVolta(pista, j)), -2.6, 2.6) : limitar(7 * (rumoPista - (j.contra ? 0 : j.leme * RUMO * agil + puxao)), -2.3, 2.3);
   j.wy += limitar(pedido - j.wy, -2.4, 2.4) * Math.min(1, firme * dt);
 
   // inclinação: acompanha o chão, deita na curva, empina ao subir e tomba para o lado da asa que falta
-  const rola = limitar(j.leme * 0.42 * Math.min(1, v / 40) + (faltaD - faltaE) * 0.3 + solto * Math.sin(m.tempo * 6) * 0.2, -0.7, 0.7);
-  const empina = apoio ? limitar((j.vy + (n[0] * j.vx + n[2] * j.vz) / n[1]) * 0.018, arena ? -0.4 : -0.24, arena ? 0.4 : 0.24) : limitar(j.vy * 0.012, -0.3, 0.3);
+  const rola = limitar(j.leme * 0.42 * Math.min(1, v / 40) + (faltaD - faltaE) * 0.3 + solto * Math.sin(m.tempo * 6) * 0.2, -0.7, 0.7) + j.rolo * 0.75;
+  const empina = apoio ? (arena ? j.nariz : 0) + limitar((j.vy - (arena ? j.taxa : 0) + (n[0] * j.vx + n[2] * j.vz) / n[1]) * 0.018, -0.24, 0.24) : limitar(j.vy * 0.012, -0.3, 0.3);
   const [nx, ny, nz] = apoio ? n : [0, 1, 0];
   let cx = nx + r[0] * Math.tan(rola) - fx * Math.tan(empina), cy = ny + r[1] * Math.tan(rola), cz = nz + r[2] * Math.tan(rola) - fz * Math.tan(empina);
   const ch = Math.hypot(cx, cy, cz) || 1; cx /= ch; cy /= ch; cz /= ch;

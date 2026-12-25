@@ -1,7 +1,7 @@
 // O retrato da corrida que o anfitrião manda, e como o convidado encaixa ele na própria simulação.
 // O convidado corre à frente do anfitrião (o tempo de a mensagem ir e voltar). Por isso ele não copia o retrato: compara
 // com o que ele mesmo tinha naquele instante e soma só a diferença, em todas as naves.
-import { pesar } from '../../nucleo/avaria.js';
+import { calcularEixos, pesar } from '../../nucleo/avaria.js';
 import { BICHOS, QUEDAS, TIPOS } from '../../nucleo/bichos.js';
 import { ARMAS, NOMES_ELEMENTO, RARIDADES, TIROS, armaPorId, perkPorId } from '../../nucleo/dados/armas.js';
 import { naveDe, passo } from '../../nucleo/corrida.js';
@@ -17,7 +17,7 @@ export function tirarRetrato(m, eventos) {
       j.id, j.estado === 'voando' ? 1 : 0, ...[j.x, j.y, j.z, j.vx, j.vy, j.vz].map(r2), ...[j.qx, j.qy, j.qz, j.qw, j.wx, j.wy, j.wz].map(r4),
       ...j.vida.map((v) => Math.ceil(v)), ...[j.casco, j.turbo, j.fraca, j.escorrega, j.escudo, j.protegida, j.graca, ...j.recarga, ...j.recargaMax, j.leme, j.entrada.d, j.dist, j.chegada, j.ajuste, j.embalo].map(r2),
       j.volta, j.quedas, j.abates, j.perk, j.robo ? 1 : 0, ...[j.sobe, j.entrada.h, ...j.carga].map(r2),
-      ...j.armas.map((a) => ARMAS.findIndex((o) => o.id === a)), ...j.raro, ...j.elem.map((e) => NOMES_ELEMENTO.indexOf(e)), ...[j.fogo, j.acido, j.frio, j.nivel].map(r2),
+      ...j.armas.map((a) => ARMAS.findIndex((o) => o.id === a)), ...j.raro, ...j.elem.map((e) => NOMES_ELEMENTO.indexOf(e)), ...[j.fogo, j.acido, j.frio, j.nivel, j.gas, j.rolo, j.entrada.g, j.entrada.r].map(r2), r4(j.nariz),
     ]),
     t: m.tiros.map((t) => [t.id, TIROS.findIndex((a) => a.id === t.tipo), ...[t.x, t.y, t.z, t.vx, t.vy, t.vz].map(r2), t.alvo, t.dono, NOMES_ELEMENTO.indexOf(t.elem ?? ''), t.raro ?? 0]),
     b: m.minas.map((b) => [b.id, b.tipo === 'oleo' ? 1 : 0, ...[b.x, b.y, b.z].map(r2)]),
@@ -31,7 +31,7 @@ export function tirarRetrato(m, eventos) {
   };
 }
 
-const POR_NAVE = 57;
+const POR_NAVE = 62;
 const SO_MEUS = ['raspa', 'turbo']; // o convidado já viu estes na própria nave, sem esperar a rede
 
 // o que cada evento precisa ter para a tela poder usá-lo: q = nave, p = peça, o = ponto
@@ -65,7 +65,7 @@ export function criarEspelho(m, eu) {
   let agora = 0;
   let chegou = false;
 
-  const copiar = (j) => ({ x: j.x, y: j.y, z: j.z, vx: j.vx, vy: j.vy, vz: j.vz, qx: j.qx, qy: j.qy, qz: j.qz, qw: j.qw, wx: j.wx, wy: j.wy, wz: j.wz, turbo: j.turbo, dist: j.dist, nivel: j.nivel });
+  const copiar = (j) => ({ x: j.x, y: j.y, z: j.z, vx: j.vx, vy: j.vy, vz: j.vz, qx: j.qx, qy: j.qy, qz: j.qz, qw: j.qw, wx: j.wx, wy: j.wy, wz: j.wz, turbo: j.turbo, dist: j.dist, nivel: j.nivel, nariz: j.nariz });
 
   function encaixar(j, a, antes, adianta) {
     const [, voando, x, y, z, vx, vy, vz, qx, qy, qz, qw, wx, wy, wz] = a;
@@ -89,17 +89,24 @@ export function criarEspelho(m, eu) {
     for (const k of [0, 1]) j.raro[k] = RARIDADES[a[i]] ? a[i++] : (i++, 0);
     for (const k of [0, 1]) j.elem[k] = NOMES_ELEMENTO[a[i++]] ?? '';
     for (const k of ['fogo', 'acido', 'frio']) j[k] = Math.max(0, finito(a[i++]) - adianta);
-    const nivel = finito(a[i++]);
-    if (j.id !== eu) { j.entrada.d = d; j.entrada.h = h; j.leme = leme; j.sobe = sobe; }
+    const nivel = finito(a[i++]), [gas, rolo, g_, r_, nariz] = a.slice(i, i += 5).map((q) => Math.max(-1, Math.min(1, finito(q))));
+    if (j.id !== eu) { j.entrada.d = d; j.entrada.h = h; j.leme = leme; j.sobe = sobe; j.entrada.g = g_; j.entrada.r = r_; j.gas = gas; j.rolo = rolo; }
     const estado = voando ? 'voando' : 'fora';
     const mudou = estado !== j.estado;
     j.estado = estado;
     const v = antes?.naves.get(j.id);
     const novo = { x, y, z, vx, vy, vz, wx, wy, wz };
-    if (!v || mudou || Math.hypot(x - v.x, y - v.y, z - v.z) > 14) {
-      j.nivel = nivel; j.base = undefined;
+    if (!v || !Number.isFinite(v.x + v.y + v.z) || mudou || Math.hypot(x - v.x, y - v.y, z - v.z) > 14) {
+      j.nivel = nivel; j.nariz = nariz; j.base = undefined;
       Object.assign(j, novo, { qx, qy, qz, qw, turbo: Math.max(0, turbo - adianta), dist });
-      if (voando) { j.x += vx * adianta; j.z += vz * adianta; j.y = Math.max(j.y, m.pista.superficie(j.x, j.z, j.y) + 1); }
+      calcularEixos(j); // quem lê o rumo antes do próximo passo não pode ver o de quando a nave caiu
+      if (voando) {
+        j.x += vx * adianta; j.z += vz * adianta;
+        const chao = m.pista.superficie(j.x, j.z, j.y);
+        // na ilha a subida também conta: sem ela o atraso vira erro de novo no retrato seguinte
+        if (m.pista.arena) { j.y = Math.min(m.pista.dados.ceu, j.y + vy * adianta); j.nivel = Math.max(1, j.y - chao); }
+        j.y = Math.max(j.y, chao + 1);
+      }
       j.erro.x = j.erro.y = j.erro.z = j.erro.giro = 0;
       for (const p of passados) p.naves.delete(j.id);
       return;
@@ -107,7 +114,7 @@ export function criarEspelho(m, eu) {
     // soma a diferença ao presente e ao que foi guardado de lá para cá
     const dif = {};
     for (const k of Object.keys(novo)) dif[k] = novo[k] - v[k];
-    dif.turbo = turbo - v.turbo; dif.dist = dist - v.dist; dif.nivel = nivel - v.nivel;
+    dif.turbo = turbo - v.turbo; dif.dist = dist - v.dist; dif.nivel = nivel - v.nivel; dif.nariz = nariz - v.nariz;
     // giro que leva o rumo que eu tinha ao rumo certo
     const g = [qw * -v.qx + qx * v.qw + qy * -v.qz - qz * -v.qy, qw * -v.qy - qx * -v.qz + qy * v.qw + qz * -v.qx, qw * -v.qz + qx * -v.qy - qy * -v.qx + qz * v.qw, qw * v.qw + qx * v.qx + qy * v.qy + qz * v.qz];
     const somar = (o) => {

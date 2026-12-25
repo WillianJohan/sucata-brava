@@ -1,5 +1,5 @@
 // A sala e a corrida em rede. O anfitrião roda a simulação; o convidado manda os comandos e recebe retratos.
-import { criarCorrida, entregar, montagem, naveDe, passo as simular } from '../../nucleo/corrida.js';
+import { SOLTO, criarCorrida, entregar, montagem, naveDe, passo as simular } from '../../nucleo/corrida.js';
 import { limitar } from '../../nucleo/avaria.js';
 import { pistaPorId } from '../../nucleo/dados/pistas.js';
 import { criarEspelho, tirarRetrato } from './retrato.js';
@@ -75,7 +75,7 @@ export async function criarSala({ nome, escolha, prova, ao = {}, transporte = pe
         const vale = j.estado === 'voando' && s.mundo.fase === 'corrida'; // apertar fora do jogo não fica guardado
         if (m.p && !c.apertava && vale) j.toque.p = true;
         c.apertava = !!m.p;
-        Object.assign(j.entrada, { d: c.ausente ? 0 : eixo(m.d), h: c.ausente ? 0 : eixo(m.h), a: !!m.a, b: !!m.b, p: false });
+        Object.assign(j.entrada, { d: c.ausente ? 0 : eixo(m.d), h: c.ausente ? 0 : eixo(m.h), g: c.ausente ? 0 : eixo(m.g), r: c.ausente ? 0 : eixo(m.r), a: !!m.a, b: !!m.b, p: false });
         // toque curto não se perde entre dois passos; o perk conta só quando o dedo desce
         if (m.a && vale) j.toque.a = true;
         if (m.b && vale) j.toque.b = true;
@@ -152,7 +152,7 @@ export async function criarSala({ nome, escolha, prova, ao = {}, transporte = pe
     comecar() {
       if (encerrada || s.fase === 'corrida' || s.jogadores.some((o) => !o.pronto)) return false;
       const semente = crypto.getRandomValues(new Uint32Array(1))[0];
-      s.mundo = criarCorrida({ semente, prova: s.prova, pilotos: s.jogadores.map(({ id, nome, nave, armas, perk }) => ({ id, nome, nave, armas, perk })) });
+      s.mundo = criarCorrida({ semente, prova: s.prova, pilotos: s.jogadores.map(({ id, nome, nave, armas, perk, cor }) => ({ id, nome, nave, armas, perk, cor })) });
       guardadas.clear();
       s.fase = 'corrida';
       passos = 0;
@@ -167,7 +167,7 @@ export async function criarSala({ nome, escolha, prova, ao = {}, transporte = pe
       const eu = naveDe(m, 1);
       Object.assign(eu.entrada, entrada);
       // rede engasgada: solta o leme de quem calou
-      for (const [id, c] of convidados) if (c.correndo && passos - c.em > 45) { const j = naveDe(m, id); if (j) Object.assign(j.entrada, { d: 0, h: 0, a: false, b: false, p: false }); }
+      for (const [id, c] of convidados) if (c.correndo && passos - c.em > 45) { const j = naveDe(m, id); if (j) Object.assign(j.entrada, SOLTO); }
       const antes = m.eventos.length;
       simular(m, dt);
       passos++;
@@ -277,10 +277,10 @@ export async function entrarSala({ codigo, nome, escolha, chave = '', ao = {}, t
       const m = s.mundo;
       if (encerrada || !m || !espelho || s.parada) return;
       const j = naveDe(m, s.eu);
-      j.entrada.d = Math.round(entrada.d * 100) / 100; j.entrada.h = Math.round((entrada.h ?? 0) * 100) / 100;
+      for (const k of ['d', 'h', 'g', 'r']) j.entrada[k] = Math.round((entrada[k] ?? 0) * 100) / 100;
       guardado.a ||= entrada.a; guardado.b ||= entrada.b; guardado.p ||= entrada.p;
       if (passos++ % 2 === 0 && !ligacao.cheia()) {
-        ligacao.enviar({ t: 'e', n: ++numero, d: j.entrada.d, h: j.entrada.h, a: +guardado.a, b: +guardado.b, p: +guardado.p });
+        ligacao.enviar({ t: 'e', n: ++numero, d: j.entrada.d, h: j.entrada.h, g: j.entrada.g, r: j.entrada.r, a: +guardado.a, b: +guardado.b, p: +guardado.p });
         espelho.enviou(numero);
         guardado.a = guardado.b = guardado.p = false;
       }

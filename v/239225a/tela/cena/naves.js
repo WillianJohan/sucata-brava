@@ -2,7 +2,7 @@
 // todo mundo recebe igual: cada tela vê as mesmas caírem, sem a rede mandar nada.
 import { rolar } from '../../nucleo/combate.js';
 import { ELEMENTOS, RARIDADES } from '../../nucleo/dados/armas.js';
-import { NAVES, PECAS } from '../../nucleo/dados/naves.js';
+import { CORES, NAVES, PECAS } from '../../nucleo/dados/naves.js';
 import { THREE } from './base.js';
 import { armaDe, elementoDe, folga } from './naves/armas.js';
 import { ambientar, criarMetalNave } from './naves/material.js';
@@ -10,12 +10,16 @@ import { CAMPOS, VAGA_ARMA, VAGA_CHAPA, modeloDe } from './naves/modelos.js';
 import { Molde, TIPO } from './naves/oficina.js';
 import { estufar } from './tinta.js';
 
-export const CORES = ['#f5252f', '#00bfe8', '#ffc800', '#4fd414', '#e32ec4', '#2f62ff', '#fff0c4', '#0fd29a'];
-// cada nave com a sua cor; a do jogador vem primeiro
+// cada nave com a sua cor: a que a pessoa escolheu, ou a da vaga dela; robô fica com as que sobram
 // e a cor fica com a nave, mesmo que a pessoa saia e um robô assuma
+export const corDaPessoa = (j) => CORES[j.cor] ?? CORES[(j.id - 1) % CORES.length];
 const dela = new WeakMap();
 export function corDe(m, j) {
-  if (!dela.has(j)) dela.set(j, CORES[(j.robo ? 7 - (m.naves.indexOf(j) % 7) : j.id - 1) % CORES.length]);
+  if (!dela.has(j)) {
+    const gente = m.naves.filter((o) => o.id < 100), usadas = new Set(gente.map(corDaPessoa)), livres = CORES.filter((c) => !usadas.has(c));
+    let k = 0;
+    for (const o of m.naves) dela.set(o, o.id < 100 ? corDaPessoa(o) : livres[k++ % livres.length]);
+  }
   return dela.get(j);
 }
 

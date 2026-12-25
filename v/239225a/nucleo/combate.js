@@ -18,14 +18,17 @@ export function mirar(m, j, i) {
   const h = Math.hypot(f[0], f[2]) || 1;
   const s = e.dir === 'tras' ? -1 : 1;
   const fx = s * f[0] / h, fz = s * f[2] / h;
+  // na ilha vale para onde o bico aponta também na altura, com um cone mais folgado
+  const { arena } = m.pista, cone = arma.cone * (arena ? 1.2 : 1);
+  const fora = (dx, dy, dz, chato) => Math.acos(limitar(arena ? (dx * f[0] + dy * f[1] + dz * f[2]) * s / (Math.hypot(dx, dy, dz) || 1) : (dx * fx + dz * fz) / chato, -1, 1));
   const alcance = e.dir === 'torre' ? Math.min(75, arma.alcance) : arma.alcance;
   let melhor = null, nota = Infinity;
   for (const o of m.naves) {
     if (o === j || o.estado !== 'voando' || o.protegida > 0 || o.chegada) continue;
     const dx = o.x - j.x, dz = o.z - j.z, d = Math.hypot(dx, dz);
     if (d > alcance || d < 1 || m.pista.arena && Math.abs(o.y - j.y) > d * INGREME + 6) continue;
-    const ang = Math.acos(limitar((dx * fx + dz * fz) / d, -1, 1));
-    if (e.dir !== 'torre' && ang > arma.cone) continue;
+    const ang = fora(dx, o.y - j.y, dz, d);
+    if (e.dir !== 'torre' && ang > cone) continue;
     const v = d / alcance + ang * (e.dir === 'torre' ? 0.4 : 2);
     if (v < nota) { nota = v; melhor = o; }
   }
@@ -33,8 +36,8 @@ export function mirar(m, j, i) {
   for (const o of m.bichos) {
     const dx = o.x - j.x, dz = o.z - j.z, d = Math.max(1, Math.hypot(dx, dz) - o.raio);
     if (d > alcance || m.pista.arena && Math.abs(o.y - j.y) > d * INGREME + 6 + o.raio) continue;
-    const ang = Math.max(0, Math.acos(limitar((dx * fx + dz * fz) / (d + o.raio), -1, 1)) - Math.atan(o.raio * 0.6 / d));
-    if (e.dir !== 'torre' && ang > arma.cone) continue;
+    const ang = Math.max(0, fora(dx, o.y - j.y, dz, d + o.raio) - Math.atan(o.raio * 0.6 / d));
+    if (e.dir !== 'torre' && ang > cone) continue;
     const v = (d / alcance + ang * (e.dir === 'torre' ? 0.4 : 2)) * 0.6;
     if (v < nota) { nota = v; melhor = o; }
   }
@@ -49,7 +52,7 @@ function boca(j, e) {
 function direcao(m, j, e, arma, alvo, p) {
   const { f } = j.eixos;
   const s = e.dir === 'tras' ? -1 : 1;
-  let dx = f[0] * s, dz = f[2] * s, sobe = 0;
+  let dx = f[0] * s, dz = f[2] * s, sobe = m.pista.arena ? j.vy + arma.rapidez * f[1] * s / (Math.hypot(f[0], f[2]) || 1) : 0; // sem alvo, reto pela mira
   if (alvo) {
     const t = Math.hypot(alvo.x - p[0], alvo.z - p[2]) / arma.rapidez;
     dx = alvo.x + (alvo.vx - j.vx) * t - p[0]; dz = alvo.z + (alvo.vz - j.vz) * t - p[2];
@@ -179,7 +182,7 @@ function apontarArma(m, j, i, e, arma, p, dt) {
     j.mira[i] += limitar(falta, -arma.giro * dt, arma.giro * dt);
     const d = alvo ? Math.hypot(alvo.x - p[0], alvo.z - p[2]) : 60;
     const cai = m.pista.arena ? 0 : m.pista.superficie(p[0] + Math.cos(j.mira[i]) * 40, p[2] + Math.sin(j.mira[i]) * 40) - m.pista.superficie(p[0], p[2]);
-    j.inclina = alvo ? limitar((alvo.y - p[1]) / Math.max(6, m.pista.arena ? Math.hypot(d, alvo.y - p[1]) : d), m.pista.arena ? -0.7 : -0.45, m.pista.arena ? 0.7 : 0.45) : limitar(cai / 40, -0.3, 0.3);
+    j.inclina = alvo ? limitar((alvo.y - p[1]) / Math.max(6, m.pista.arena ? Math.hypot(d, alvo.y - p[1]) : d), m.pista.arena ? -0.7 : -0.45, m.pista.arena ? 0.7 : 0.45) : m.pista.arena ? limitar(j.eixos.f[1] * (e.dir === 'tras' ? -1 : 1), -0.75, 0.75) : limitar(cai / 40, -0.3, 0.3);
   }
   const h = Math.sqrt(1 - j.inclina * j.inclina);
   return [Math.cos(j.mira[i]) * h, j.inclina, Math.sin(j.mira[i]) * h];
@@ -202,7 +205,7 @@ function riscar(m, j, i, e, arma, p) {
 function descarregar(m, j, i, e, arma, p) {
   const alvo = mirar(m, j, i);
   const { f } = j.eixos, s = e.dir === 'tras' ? -1 : 1;
-  const fim = alvo ? [alvo.x, alvo.y, alvo.z] : [p[0] + f[0] * s * 18, p[1], p[2] + f[2] * s * 18];
+  const fim = alvo ? [alvo.x, alvo.y, alvo.z] : [p[0] + f[0] * s * 18, p[1] + (m.pista.arena ? f[1] * s * 18 : 0), p[2] + f[2] * s * 18];
   m.eventos.push({ t: 'pulso', q: j.id, em: alvo?.id ?? 0, x: p[0], y: p[1], z: p[2], x1: fim[0], y1: fim[1], z1: fim[2] });
   if (alvo?.bicho) { ferirBicho(m, alvo, arma.dano * 3 * forca(j, e), j.id, alvo.x, alvo.y, alvo.z, arma.id); return; }
   if (!alvo || intocavel(m, alvo)) return;

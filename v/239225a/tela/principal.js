@@ -1,5 +1,5 @@
 // Junta tudo: laço do jogo, eventos e troca de telas.
-import { mirar } from '../nucleo/combate.js';
+import { armaPronta, mirar } from '../nucleo/combate.js';
 import { PASSO, classificacao, criarCorrida, montagem, naveDe, passo } from '../nucleo/corrida.js';
 import { NAVES } from '../nucleo/dados/naves.js';
 import { pistaPorId } from '../nucleo/dados/pistas.js';
@@ -8,7 +8,7 @@ import { THREE, criarPalco } from './cena/base.js';
 import { criarCenario } from './cena/cenario.js';
 import { criarBichos } from './cena/bichos.js';
 import { criarEfeitos } from './cena/efeitos.js';
-import { CORES, corDe, criarFrota } from './cena/naves.js';
+import { corDaPessoa, corDe, criarFrota } from './cena/naves.js';
 import { criarControles } from './controles.js';
 import { criarCortina } from './interface/cortina.js';
 import { cartaoDeFase } from './interface/fase.js';
@@ -31,7 +31,13 @@ const cortina = criarCortina(document.getElementById('cortina'), som);
 let nome = ler('nome', '');
 let escolha = montagem(ler('escolha', {}));
 let prova = pistaPorId(ler('prova', 'volta'))?.id ?? 'volta';
-let auto = ler('auto', false) === true;
+// o que atira sozinho: por arma, 'nao', 0 (sempre) ou de quantos em quantos segundos
+const auto = { ligado: true, cada: ler('auto', false) === true ? [0, 0] : [0, 'nao'] };
+{ const g = ler('tiro', null); if (Array.isArray(g?.cada)) { auto.ligado = !!g.ligado; auto.cada = [0, 1].map((i) => ([0, 3, 6, 10].includes(g.cada[i]) ? g.cada[i] : 'nao')); } }
+let inverte = ler('inverte', false) === true;
+let arrasta = ler('arrasta', false) === true; // no celular: arrastar a mira em vez da alavanca
+const SENSIVEL = [0.7, 1, 1.4];
+let sensivel = SENSIVEL.includes(ler('sensivel', 1)) ? ler('sensivel', 1) : 1;
 let modo = 'nome'; // nome | garagem | corrida | pausa | fim | rede
 let mundo = null, eu = 1, sessao = null;
 let vez = 0; // muda a cada tentativa de sala: resposta atrasada não vale
@@ -64,10 +70,18 @@ const acoes = {
   sairDaSala() { if (mundo) paraOMenu(sairDaSala); else sairDaSala(); },
   garagem() { paraOMenu(() => { if (sessao?.anfitriao) sessao.voltarASala(); irGaragem(); }); },
   mudouAba() { som.clique(); },
-  continuar() { modo = 'corrida'; telas.fechar(); controles.soltarTudo(); },
-  pausar() { if (modo !== 'corrida') return; modo = 'pausa'; mostrarPausa(); },
+  continuar() { modo = 'corrida'; telas.fechar(); controles.soltarTudo(); controles.prender(); },
+  pausar() { if (modo !== 'corrida') return; modo = 'pausa'; controles.soltarTudo(); controles.soltarMouse(); mostrarPausa(); },
   trocarSom() { som.acordar(); som.alternar(); if (modo === 'pausa') mostrarPausa(); else irGaragem(); },
-  trocarAuto() { auto = !auto; guardar('auto', auto); if (modo === 'pausa') mostrarPausa(); else irGaragem(); },
+  trocarAuto() { auto.ligado = !auto.ligado; guardar('tiro', auto); if (modo === 'pausa') mostrarPausa(); else if (modo === 'corrida') painel.avisar(auto.ligado ? 'Tiro automático' : 'Tiro manual', '', auto.ligado ? 'ouro' : '', 1); else irGaragem(); },
+  trocarCadencia(i, v) { auto.cada[i] = v; if (v !== 'nao') auto.ligado = true; guardar('tiro', auto); irGaragem(); },
+  trocarJeito() { arrasta = !arrasta; guardar('arrasta', arrasta); controles.arrasta = arrasta; irGaragem(); },
+  trocarSensivel() { sensivel = SENSIVEL[(SENSIVEL.indexOf(sensivel) + 1) % 3]; guardar('sensivel', sensivel); controles.sensivel = sensivel; irGaragem(); },
+  arrasta: () => arrasta,
+  trocarInverte() { inverte = !inverte; guardar('inverte', inverte); controles.inverte = inverte; irGaragem(); },
+  sozinha: (i) => auto.ligado && auto.cada[i] !== 'nao',
+  // os comandos aparecem nas três primeiras partidas
+  ensinar() { const n = ler('licoes', 0) | 0; if (n > 2) return false; guardar('licoes', n + 1); return true; },
 };
 const telas = criarTelas(document.getElementById('telas'), acoes);
 const painel = criarPainel(noPainel, controles, acoes);
@@ -76,11 +90,23 @@ const pronto = () => carregado || carga.classList.contains('falhou');
 const paraOMenu = (fazer) => cortina.trocar({ desenho: 'espiral', pronto }, fazer);
 const mostrarPausa = () => telas.pausa({ sozinho: !sessao, som: som.ligado, auto });
 
+let vezes = []; // quando cada arma atirou sozinha pela última vez
 controles.automatico(() => {
-  if (!auto || !mundo || modo !== 'corrida' || mundo.fase !== 'corrida') return null;
-  const j = naveDe(mundo, eu);
-  return j?.estado === 'voando' ? j.armas.map((_, i) => !!mirar(mundo, j, i)) : null;
+  if (!auto.ligado || !mundo || modo !== 'corrida' || mundo.fase !== 'corrida') return null;
+  const j = naveDe(mundo, eu), t = mundo.tempo;
+  if (j?.estado !== 'voando') return null;
+  return j.armas.map((_, i) => {
+    if (auto.cada[i] === 'nao') return false;
+    if (t < vezes[i].ate) return true; // segura um instante: com amigos, o comando atravessa a rede
+    if (t - vezes[i].em < auto.cada[i] || !armaPronta(j, i) || !mirar(mundo, j, i)) return false;
+    vezes[i] = { em: t, ate: t + 0.2 };
+    return true;
+  });
 });
+controles.inverte = inverte; controles.arrasta = arrasta; controles.sensivel = sensivel;
+let soltou = 0; // quando o Esc soltou o mouse: o mesmo aperto não pode pausar e despausar
+controles.aoSoltar = () => { soltou = performance.now(); acoes.pausar(); };
+controles.aoTrocarAuto = acoes.trocarAuto;
 
 function cenarioPara(id) {
   if (cenarioDe === id) return;
@@ -124,7 +150,7 @@ function montarVitrine() {
   vitrine?.modelo.tirar();
   const dados = NAVES.find((n) => n.id === escolha.nave);
   const q = p.arena ? p.nascer[9] : p.ponto(0, p.largada + 34);
-  const modelo = frota.criar(dados, escolha.armas, CORES[((sessao?.eu || 1) - 1) % CORES.length]);
+  const modelo = frota.criar(dados, escolha.armas, corDaPessoa({ id: sessao?.eu || 1, cor: escolha.cor }));
   const y = p.superficie(q.x, q.z);
   vitrine = { chave, modelo, x: q.x, pista: p, y: y + 2.1, z: q.z, fogo: { id: 0, casco: dados.casco, altura: 2, vida: Object.values(dados.pecas).map((c) => c.vida), turbo: 0, fraca: 1, escudo: 0, protegida: 0, estado: 'voando' } };
   modelo.sombra.position.set(q.x, y + 0.4, q.z); modelo.sombra.scale.set(3.6, 1, 2.6);
@@ -132,6 +158,7 @@ function montarVitrine() {
 function tirarVitrine() { vitrine?.modelo.tirar(); vitrine = null; }
 
 function irGaragem() {
+  controles.soltarMouse();
   modo = 'garagem'; mundo = null; mostrouFim = 0;
   document.body.classList.remove('correndo');
   noPainel.hidden = true;
@@ -143,11 +170,12 @@ function irGaragem() {
   montarVitrine();
   som.faixa('garagem');
   if (carregado) sessao?.cena?.(cenarioDe);
-  telas.garagem({ escolha, prova: qual, sala: sessao, nome, som: som.ligado, auto });
+  telas.garagem({ escolha, prova: qual, sala: sessao, nome, som: som.ligado, auto, inverte, arrasta, sensivel });
 }
 
 function comecar(m, id) {
   mundo = m; eu = id; modo = 'corrida';
+  vezes = [0, 1].map(() => ({ em: -99, ate: -99 }));
   acumulado = 0; bipou = 4; mostrouFim = 0; parou = false;
   tirarVitrine();
   limparModelos();
@@ -155,7 +183,7 @@ function comecar(m, id) {
   m.naves.forEach((j) => {
     const cor = corDe(m, j);
     modelos.set(j.id, frota.criar(j.dados, j.armas, cor));
-    j.erroX = j.erroZ = 0;
+    j.erroX = j.erroY = j.erroZ = 0;
   });
   palco.aliviar();
   if (carregado) aquecer();
@@ -173,7 +201,7 @@ function comecar(m, id) {
 const ao = {
   mudou(s) {
     if (s !== sessao) return;
-    if (s.parada && s.mundo && modo !== 'fim') { modo = 'pausa'; parou = true; telas.parada(); return; }
+    if (s.parada && s.mundo && modo !== 'fim') { modo = 'pausa'; parou = true; controles.soltarTudo(); controles.soltarMouse(); telas.parada(); return; }
     // só a parada do anfitrião se desfaz sozinha; o menu que eu abri fica
     if (parou && !s.parada && modo === 'pausa' && s.mundo) acoes.continuar();
     if (!s.parada) parou = false;
@@ -197,7 +225,8 @@ const ao = {
     if (motivo === 'sumiu') voltar(codigo, chave, corria); else { fecharCorrida(); telas.erro(motivo); }
   },
 };
-function fecharCorrida() { modo = 'rede'; mundo = null; limparModelos(); noPainel.hidden = true; document.body.classList.remove('correndo'); cenarioPara(prova); montarVitrine(); }
+function fecharCorrida() {
+  controles.soltarMouse(); modo = 'rede'; mundo = null; limparModelos(); noPainel.hidden = true; document.body.classList.remove('correndo'); cenarioPara(prova); montarVitrine(); }
 
 async function comRede(fazer, texto, detalhe) {
   const minha = ++vez;
@@ -257,6 +286,7 @@ function mostrarFim() {
   const chave = `recorde:${nome}:${mundo.prova}`;
   if (modo !== 'fim') {
     modo = 'fim';
+    controles.soltarMouse();
     const antes = ler(chave, 0);
     mundo.novo = !mundo.pista.arena && j.chegada > 0 && (!antes || j.chegada < antes);
     if (mundo.novo) guardar(chave, Math.round(j.chegada * 10) / 10);
@@ -267,7 +297,7 @@ function mostrarFim() {
 }
 
 // ---------- laço ----------
-const eixo = new THREE.Quaternion(), ajuste = new THREE.Quaternion(), CIMA = new THREE.Vector3(0, 1, 0);
+const eixo = new THREE.Quaternion(), ajuste = new THREE.Quaternion(), CIMA = new THREE.Vector3(0, 1, 0), FRENTE = new THREE.Vector3(1, 0, 0), DEITA = 0.5;
 const normal = [0, 1, 0], deNormal = new THREE.Vector3();
 const alvo = { x: 0, y: 0, z: 0 };
 
@@ -276,10 +306,12 @@ function desenharNaves(t, resto, dt) {
     const o = modelos.get(j.id);
     const e = j.erro ?? { x: 0, y: 0, z: 0, giro: 0 };
     const x = j.x + j.vx * resto + e.x, y = j.y + j.vy * resto + e.y, z = j.z + j.vz * resto + e.z;
-    j.erroX = x - j.x; j.erroZ = z - j.z;
+    j.erroX = x - j.x; j.erroY = y - j.y; j.erroZ = z - j.z;
     o.grupo.position.set(x, y + Math.sin(t * 3 + j.id) * 0.05, z);
     eixo.set(j.qx, j.qy, j.qz, j.qw);
     if (e.giro) eixo.premultiply(ajuste.setFromAxisAngle(CIMA, e.giro));
+    // no mundo aberto a nave deita mais na curva; é só desenho, a física não muda
+    if (mundo.pista.arena) eixo.multiply(ajuste.setFromAxisAngle(FRENTE, j.leme * DEITA * Math.min(1, j.altura / 8)));
     o.grupo.quaternion.copy(eixo);
     const giros = j.armas.map((_, i) => {
       if (j.dados.encaixes[i].dir !== 'torre') return 0;
@@ -302,7 +334,7 @@ function desenharNaves(t, resto, dt) {
 }
 
 function andar(dt) {
-  const comando = controles.ler(dt);
+  const comando = controles.ler(dt, naveDe(mundo, eu));
   acumulado = Math.min(acumulado + dt, 0.1);
   while (acumulado >= PASSO) {
     acumulado -= PASSO;
@@ -349,7 +381,7 @@ function quadro(agora) {
       efeitos.atualizar(mundo, dt, t, j, modelos);
       palco.golpe(j.estado === 'voando' ? Math.max(0, 0.75 - j.casco / j.dados.casco * 1.6) : 0);
       if (j.chegada || modo === 'fim') palco.rodear(alvo, dt, { perto: 14, alto: 4.2, pista: mundo.pista });
-      else palco.seguir(alvo, j.eixos, dt, { solta: !!mundo.pista.arena, turbo: j.turbo > 0, chao: mundo.pista.superficie, parede: mundo.pista.parede, teto: mundo.pista.tetos ? mundo.pista.teto : null, vl: -j.vx * j.eixos.f[2] + j.vz * j.eixos.f[0] });
+      else palco.seguir(alvo, j.eixos, dt, { solta: !!mundo.pista.arena, nariz: mundo.pista.arena ? j.nariz * 0.4 + Math.asin(Math.max(-1, Math.min(1, j.eixos.f[1]))) * 0.6 : 0, leme: j.leme, ritmo: Math.hypot(j.vx, j.vy, j.vz) / (j.dados.vmax * (mundo.pista.arena ? 0.64 : 1)), turbo: j.turbo > 0, chao: mundo.pista.superficie, parede: mundo.pista.parede, teto: mundo.pista.tetos ? mundo.pista.teto : null, vl: -j.vx * j.eixos.f[2] + j.vz * j.eixos.f[0] });
       if (!noPainel.hidden) painel.atualizar(mundo, j, palco);
       if (mundo.fase === 'fim' && modo !== 'fim') { mostrouFim += dt; if (mostrouFim > 1.6 && !cortina.ativa) cortina.trocar({ desenho: 'espiral' }, mostrarFim); }
       som.atualizar(j, modo !== 'fim', mundo, dt);
@@ -370,7 +402,7 @@ function quadro(agora) {
 const PARADO = { tempo: 0, caixas: {}, barris: {}, naves: [], eventos: [] };
 
 addEventListener('pointerdown', () => som.acordar(), { capture: true });
-addEventListener('keydown', (e) => { som.acordar(); if (e.code === 'Escape') { if (modo === 'corrida') acoes.pausar(); else if (modo === 'pausa' && !sessao?.parada) acoes.continuar(); } });
+addEventListener('keydown', (e) => { som.acordar(); if (e.code === 'Escape' && !e.repeat && performance.now() - soltou > 300) { if (modo === 'corrida') acoes.pausar(); else if (modo === 'pausa' && !sessao?.parada) acoes.continuar(); } });
 document.addEventListener('visibilitychange', () => {
   som.dormir(document.hidden);
   if (sessao) sessao.ausente(document.hidden);

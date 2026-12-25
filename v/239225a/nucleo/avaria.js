@@ -153,7 +153,7 @@ function recomecar(m, j, q, v) {
   j.estado = 'voando';
   j.protegida = PROTECAO;
   j.graca = j.escudo = j.turbo = j.fraca = j.fogo = j.acido = j.frio = j.escorrega = j.preso = j.virada = j.leme = j.sobe = 0;
-  j.nivel = 3.2; j.taxa = 0; j.base = undefined;
+  j.nivel = 3.2; j.taxa = j.nariz = j.gas = j.rolo = 0; j.base = undefined;
   j.toque.a = j.toque.b = j.toque.p = false; // o que apertou enquanto estava fora não vale
   j.carga = [0, 0]; j.rajada = [0, 0]; j.feixe = [0, 0];
   j.marcoEm = m.tempo; j.marco = -Infinity;

@@ -1,5 +1,6 @@
 // O piloto automático: os robôs, e quem já cruzou a chegada.
 import { limitar } from './avaria.js';
+import { NARIZ } from './voo.js';
 import { acharAlvo, armaPronta, mirar } from './combate.js';
 
 const CRUZEIRO = 3.2;
@@ -10,6 +11,7 @@ export function pilotar(m, j, dt) {
   const { pista } = m;
   if (pista.arena) { cacar(m, j, dt); return; }
   const e = j.entrada;
+  e.g = e.r = 0;
   const v = Math.hypot(j.vx, j.vz);
   const larga = j.larga - 4;
   let olho = 16 + v * 0.42;
@@ -83,6 +85,7 @@ const RUMOS = [0, 0.35, -0.35, 0.75, -0.75, 1.3, -1.3, 2.1, -2.1];
 // escolhe um alvo por alguns segundos e vai até ele pelo rumo mais livre
 function cacar(m, j, dt) {
   const { pista } = m, { manha, entrada: e } = j;
+  e.r = 0;
   manha.troca = (manha.troca ?? 0) - dt;
   let alvo = manha.caixa !== undefined ? pista.caixas[manha.caixa] : acharAlvo(m, manha.alvo);
   if (manha.troca <= 0 || !alvo || alvo.estado === 'fora' || (manha.caixa !== undefined && m.caixas[manha.caixa] > m.tempo)) {
@@ -119,8 +122,11 @@ function cacar(m, j, dt) {
   manha.vai = melhor;
   virarPara(melhor - rumo);
   // sobe ou desce atrás do que quer; perto do chão, vale a altura sobre ele
+  const falta = Math.abs(Math.atan2(Math.sin(melhor - rumo), Math.cos(melhor - rumo)));
+  e.g = falta > 0.9 ? -0.5 : d > 70 && falta < 0.4 ? 0.5 * manha.pericia : 0; // freia para virar, corre para chegar
   const alto = !alvo ? CRUZEIRO - j.altura : alvo.noAr || alvo.altura > 11 ? alvo.y + (alvo.alt ?? 0) - j.y : Math.max(CRUZEIRO, alvo.altura ?? alvo.alt ?? 0) - j.altura;
-  e.h = Math.abs(alto) < 1.2 ? 0 : limitar(alto / 9, -1, 1);
-  if (pista.liquidoEm(j.x, j.z) === 2 && j.altura < 6) e.h = 0.6;
+  const bico = Math.abs(alto) < 1.2 ? 0 : limitar(Math.atan2(alto, Math.max(14, Math.min(d, 60))), -0.75, 0.75);
+  e.h = limitar(bico / NARIZ, -1, 1);
+  if (pista.liquidoEm(j.x, j.z) === 2 && j.altura < 6) e.h = Math.max(e.h, 0.28);
   atirar(m, j, dt);
 }

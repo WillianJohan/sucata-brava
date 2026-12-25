@@ -14,7 +14,7 @@ export function sortearCodigo() {
 }
 export const limparCodigo = (codigo) => String(codigo).toUpperCase().replace(/[^A-Z0-9]/g, '');
 // o número muda quando a corrida deixa de se entender com a versão anterior
-const idDe = (codigo) => `sucatabrava5-${codigo.toLowerCase()}`;
+const idDe = (codigo) => `sucatabrava7-${codigo.toLowerCase()}`;
 const erro = (motivo) => Object.assign(new Error(motivo), { motivo });
 
 let carga = null;

@@ -9,6 +9,9 @@ const pecas = ({ asa = 2.1, motorX = -1.9, motorZ = 0.95, vida = 1, massa = 1, a
   bico: { x: 2.6, y: 0, z: 0, massa: 0.7 * massa, vida: 50 * vida },
   cauda: { x: -2.7, y: 0.7, z: 0, massa: 0.5 * massa, vida: 40 * vida },
 });
+// A pintura que se escolhe na oficina. A rede manda a posição: cor nova entra no fim
+export const CORES = ['#f5252f', '#00bfe8', '#ffc800', '#4fd414', '#e32ec4', '#2f62ff', '#fff0c4', '#0fd29a', '#ff7a14', '#8a3df0', '#ff8fb8', '#4a4658'];
+
 export const PECAS = ['asaE', 'asaD', 'motorE', 'motorD', 'bico', 'cauda'];
 export const NOME_PECA = { asaE: 'Asa esquerda', asaD: 'Asa direita', motorE: 'Motor esquerdo', motorD: 'Motor direito', bico: 'Bico', cauda: 'Cauda' };
 export const EFEITO_PECA = {

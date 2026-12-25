@@ -93,6 +93,8 @@ export const AMBIENTES = {
 // `densidade`: pontos da imagem por ponto da tela. Resolução é a última coisa a cair: borda nítida é a cara do jogo
 const NIVEIS = [{ densidade: 1.75 }, { densidade: 2.25 }, { densidade: 2.25 }], PISO = 1;
 
+const CALMO = matchMedia('(prefers-reduced-motion: reduce)'); // quem pede menos movimento
+
 export function criarPalco(canvas) {
   const renderizador = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderizador.info.autoReset = false;
@@ -133,7 +135,7 @@ export function criarPalco(canvas) {
     cena.add(ceu);
   }
 
-  const estado = { tremor: 0, abre: 0, giro: 0.9, onde: new THREE.Vector3(), rumo: 0, rola: 0, lado: 0, novo: true, longe: 9, olha: 0 };
+  const estado = { tremor: 0, abre: 0, giro: 0.9, onde: new THREE.Vector3(), rumo: 0, rola: 0, lado: 0, novo: true, longe: 9, olha: 0, nariz: 0, ritmo: 1, tranco: 0, espia: 0 };
   function ajustar() {
     const { clientWidth: l, clientHeight: a } = canvas;
     if (!l || !a) return;
@@ -199,10 +201,11 @@ export function criarPalco(canvas) {
       const { clientWidth: l, clientHeight: a } = canvas;
       if (painel) camera.setViewOffset(l, a, retrato ? 0 : -l * 0.2, retrato ? a * painel : 0, l, a); else camera.clearViewOffset();
       estado.novo = true;
+      camera.updateMatrixWorld();
     },
     // atrás da nave, olhando adiante. A nave sai um pouco do meio da tela antes de a câmera ir junto: é o que faz
     // o desvio aparecer
-    seguir(p, eixos, dt, { turbo = false, chao, teto, parede, vl = 0, solta = false }) {
+    seguir(p, eixos, dt, { turbo = false, chao, teto, parede, vl = 0, solta = false, nariz = 0, leme = 0, ritmo = 1 }) {
       if (camera.view?.enabled) camera.clearViewOffset();
       const retrato = camera.aspect < 1;
       const { f, r } = eixos;
@@ -212,6 +215,15 @@ export function criarPalco(canvas) {
       e = Math.atan2(Math.sin(e), Math.cos(e));
       estado.rumo += e * (1 - Math.exp(-dt * 6.5));
       estado.rola += (Math.asin(Math.max(-1, Math.min(1, r[1]))) * 0.16 - estado.rola) * (1 - Math.exp(-dt * 6));
+      // depressa a câmera fica para trás, abre e treme; freando, encosta na nave. O tranco é a diferença do momento
+      if (estado.novo) { estado.ritmo = ritmo; estado.tranco = 0; estado.nariz = nariz; estado.espia = 0; }
+      if (CALMO.matches) { ritmo = 0.95 + (ritmo - 0.95) * 0.3; leme = 0; }
+      const muda = (ritmo - estado.ritmo) * (1 - Math.exp(-dt * 3.2));
+      estado.ritmo += muda; estado.tranco += (Math.max(-1, Math.min(1, (ritmo - estado.ritmo) * 3)) - estado.tranco) * (1 - Math.exp(-dt * 5));
+      const pressa = Math.max(-0.6, Math.min(0.5, estado.ritmo - 0.95));
+      estado.nariz += (nariz - estado.nariz) * (1 - Math.exp(-dt * 4.5));
+      estado.espia += (leme - estado.espia) * (1 - Math.exp(-dt * 3.5)); // olha para dentro da curva
+      const mergulha = Math.sin(estado.nariz * 0.8);
       estado.abre += ((turbo ? 1 : 0) - estado.abre) * (1 - Math.exp(-dt * 6));
       estado.lado += (Math.max(-2, Math.min(2, vl * 0.12)) - estado.lado) * (1 - Math.exp(-dt * 8));
       rumo = estado.rumo;
@@ -221,8 +233,8 @@ export function criarPalco(canvas) {
       // de alto olha mais para baixo, para a ilha aparecer
       const alta = p.y - chao(p.x, p.z, p.y);
       estado.olha += (Math.min(1, Math.max(0, alta - 10) / 45) - estado.olha) * (estado.novo ? 1 : 1 - Math.exp(-dt * 3));
-      const atras = livre(P, -c, -s, (retrato ? 12 : 9.6) + estado.abre * 1.6, parede, dt);
-      v.set(px - c * atras, p.y + alto + estado.olha * 2.4, pz - s * atras);
+      const atras = livre(P, -c, -s, (retrato ? 12 : 9.6) + estado.abre * 1.6 + pressa * 5 + estado.tranco * 1.8, parede, dt);
+      v.set(px - c * atras, p.y + alto + pressa * 1.2 + estado.olha * 1.4 - mergulha * atras, pz - s * atras);
       v.y = Math.max(v.y, chao(v.x, v.z, p.y) + 1.5);
       if (teto) v.y = Math.min(v.y, teto(v.x, v.z, p.y) - 1.5);
       if (estado.novo) estado.onde.copy(v);
@@ -231,14 +243,16 @@ export function criarPalco(canvas) {
       estado.novo = false;
       const treme = estado.tremor;
       estado.tremor *= Math.exp(-dt * 7);
-      const t = performance.now() / 1000;
+      const t = performance.now() / 1000, tremida = CALMO.matches ? 0 : treme + Math.max(0, pressa - 0.12) * 0.35;
       camera.position.copy(estado.onde);
-      camera.position.y += (Math.sin(t * 71) + Math.sin(t * 43)) * treme * 0.22;
-      camera.position.x += (Math.sin(t * 57) + Math.sin(t * 37)) * treme * 0.22;
+      camera.position.y += (Math.sin(t * 71) + Math.sin(t * 43)) * tremida * 0.22;
+      camera.position.x += (Math.sin(t * 57) + Math.sin(t * 37)) * tremida * 0.22;
       camera.up.set(s * Math.sin(estado.rola), Math.cos(estado.rola), -c * Math.sin(estado.rola));
-      camera.lookAt(px + c * 24, estado.onde.y - alto + (retrato ? -1 : 0.9) - estado.olha * 6, pz + s * 24);
-      abertura((retrato ? 78 : 63) + estado.abre * 12);
-      pos.correr(estado.abre);
+      const e2 = estado.espia * 3.4;
+      camera.lookAt(px + c * 24 - s * e2, estado.onde.y - alto + (retrato ? -1 : 0.9) - estado.olha * 3 + mergulha * (24 + atras), pz + s * 24 + c * e2);
+      abertura((retrato ? 78 : 63) + estado.abre * 10 + pressa * 22);
+      camera.updateMatrixWorld(); // a mira projeta antes de desenhar: sem isto usa o giro do quadro anterior
+      pos.correr(Math.max(estado.abre, Math.min(0.5, (pressa - 0.1) * 1.8)));
     },
     // aparelho que não acompanha desce de nível e depois perde resolução; nunca perde fluidez
     medir(dt) {

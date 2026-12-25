@@ -1,6 +1,7 @@
 // As telas fora da corrida: nome, menu (em garagem.js), pausa, resultado e erros de ligação.
 import { pistaPorId } from '../../nucleo/dados/pistas.js';
 import { el, relogio } from './comum.js';
+import { comandos } from './comandos.js';
 import { criarGaragem } from './garagem.js';
 import { icone } from './icones.js';
 
@@ -55,8 +56,8 @@ export function criarTelas(raiz, acoes) {
     pausa({ sozinho, som, auto }) {
       abrir('meio', cartao(el('h2', {}, sozinho ? 'Pausa' : naIlha ? 'A briga não para' : 'A corrida não para'),
         botao('principal', 'Continuar', acoes.continuar), sozinho ? botao('secundario', 'Recomeçar', acoes.sozinho) : null,
-        el('div', { class: 'dupla' }, botao('secundario', [icone(som ? 'som' : 'sem-som'), som ? 'Com som' : 'Mudo'], acoes.trocarSom), botao(`secundario${auto ? ' ligado' : ''}`, [icone('mira'), auto ? 'Tiro auto' : 'Tiro manual'], acoes.trocarAuto)),
-        botao('secundario sair', naIlha ? 'Sair da ilha' : 'Sair da corrida', acoes.sairDaSala)));
+        el('div', { class: 'dupla' }, botao('secundario', [icone(som ? 'som' : 'sem-som'), som ? 'Com som' : 'Mudo'], acoes.trocarSom), botao(`secundario${auto.ligado ? ' ligado' : ''}`, [icone('mira'), auto.ligado ? 'Tiro auto' : 'Tiro manual'], acoes.trocarAuto)),
+        comandos(naIlha && acoes.arrasta()), botao('secundario sair', naIlha ? 'Sair da ilha' : 'Sair da corrida', acoes.sairDaSala)));
     },
     parada() { abrir('meio', cartao(el('div', { class: 'girando' }), el('h2', {}, naIlha ? 'Briga parada' : 'Corrida parada'), el('p', { class: 'suave' }, 'Quem abriu a sala saiu do jogo. Continua assim que voltar.'), botao('secundario', 'Sair', acoes.sairDaSala))); },
     resultado({ lista, eu, prova, sala, recorde, novo, percurso }) {

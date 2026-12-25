@@ -97,6 +97,7 @@ input:focus { outline: 3px solid var(--azul); outline-offset: 1px; }
 .mapa.atual { --f: var(--amarelo); } .mapa.atual small { color: var(--tinta); }
 .ajustes { display: grid; gap: 9px; }
 .ajuste { justify-content: flex-start; min-height: 52px; font-size: 17px; text-transform: uppercase; }
+.ajuste .vai { margin-left: auto; width: 15px; height: 15px; }
 .ajuste b { margin-left: auto; font-weight: 800; color: #a3230f; text-transform: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .painel { pointer-events: auto; width: min(480px, 100%); margin: 0 auto; max-height: 68%; overflow-y: auto; overscroll-behavior: contain; padding: 11px; display: flex; flex-direction: column; gap: 10px; background: var(--papel); border: 4px solid var(--tinta); border-radius: 10px; box-shadow: 5px 5px 0 var(--tinta); }
 .painel > * { flex: none; }
@@ -180,6 +181,8 @@ input:focus { outline: 3px solid var(--azul); outline-offset: 1px; }
   .com-sala { grid-template-rows: minmax(0, 1fr); } .com-sala header { grid-column: 2; grid-row: 1; align-self: start; justify-content: space-between; } .com-sala .troca, .com-sala .inicio { grid-row: 1; } .com-sala .troca { margin-top: 48px; }
   .provas { grid-template-columns: 1fr 1fr; } .provas > :first-child { grid-column: 1 / -1; } .provas h3 { display: none; }
   .provas .mapa { min-height: 48px; gap: 7px; } .provas .mapa .figura { width: 30px; height: 30px; padding: 3px; } .provas .mapa b { font-size: 15px; } .provas .mapa small { font-size: 11.5px; }
+  .cores { grid-template-columns: repeat(12, 1fr); gap: 5px; } .cores button { min-height: 28px; } .cores .atual::after { font-size: 14px; }
+  .painel .ajuste { min-height: 40px; } .cadencias { gap: 7px; } .fatias button { min-height: 34px; } .cadencia p { font-size: 15px; } .cadencia .ic { width: 18px; height: 18px; }
   .ajustes { grid-template-columns: 1fr; gap: 7px; } .ajuste { min-height: 46px; }
   .barras { grid-template-columns: repeat(4, 1fr); gap: 0 8px; } .barras small { font-size: 11px; letter-spacing: 0; }
   .encaixe { padding: 2px 3px; gap: 0; } .ic.grande { width: 24px; height: 24px; } .encaixe b { font-size: 13px; min-height: 0; }
@@ -337,8 +340,42 @@ input:focus { outline: 3px solid var(--azul); outline-offset: 1px; }
 .contagem { position: absolute; top: 24%; width: 100%; text-align: center; font: 400 116px/1 Estencil, Saira, sans-serif; color: var(--amarelo); text-shadow: var(--contorno), 9px 9px 0 var(--tinta); transform: rotate(-4deg); }
 
 /* direcional: nasce onde o dedo pousa; controles.js escreve left/top (canto da manete, em px da zona) */
-.zona { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; touch-action: none; }
-.zona.vira { left: 50%; display: none; }
+.zona { position: absolute; left: 0; top: 0; bottom: 0; width: 58%; touch-action: none; }
+/* alavanca do acelerador: fica parada acima das armas; com a tela deitada, ao lado delas */
+.zona.gas { left: auto; right: calc(var(--sr) + 12px); top: auto; bottom: calc(var(--sb) + 206px); width: 74px; height: 148px; }
+.zona.gas .manete { left: 8px; top: 0; width: 58px; height: 144px; }
+.zona.gas .manete :is(.s-esquerda, .s-direita) { display: none; }
+.zona.gas .pino { width: 42px; height: 42px; }
+/* mira */
+.mira, .preso, .horizonte, .ponteiro { position: absolute; left: 0; top: 0; visibility: hidden; }
+.mira.visivel, .preso.visivel, .horizonte.visivel, .ponteiro.visivel { visibility: visible; }
+.mira svg { position: absolute; left: -35px; top: -35px; width: 70px; height: 70px; overflow: visible; fill: none; stroke-linecap: round; }
+.mira .fundo { stroke: var(--tinta); stroke-width: 6; fill: var(--tinta); fill-opacity: 0; } .mira .traco { stroke: var(--branco); stroke-width: 2.6; }
+.mira circle { fill: var(--branco); fill-opacity: 1; stroke-width: 1.5; }
+.mira.travou .traco { stroke: #ff5a3c; } .mira.travou circle { fill: #ff5a3c; }
+.mira.acertou .traco { stroke: var(--amarelo); stroke-width: 5; }
+.cota { position: absolute; left: 40px; top: -9px; font-size: 15px; line-height: 18px; font-weight: 800; white-space: nowrap; color: var(--branco); font-variant-numeric: tabular-nums; text-shadow: 1px 1px 0 var(--tinta), -1px -1px 0 var(--tinta), 1px -1px 0 var(--tinta), -1px 1px 0 var(--tinta); }
+.preso svg { position: absolute; left: -50px; top: -50px; width: 100px; height: 100px; overflow: visible; fill: none; }
+.preso .fundo { stroke: var(--tinta); stroke-width: 13; } .preso .traco { stroke: #ff5a3c; stroke-width: 7; }
+.horizonte { width: 120px; height: 3px; margin: -2px 0 0 -60px; background: linear-gradient(90deg, var(--branco) 0 30%, #0000 30% 70%, var(--branco) 70%); outline: 1px solid #14101666; opacity: .75; }
+.ponteiro { width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 4px solid var(--amarelo); box-shadow: 0 0 0 2px var(--tinta), inset 0 0 0 2px var(--tinta); }
+.na-ilha .altimetro { display: none; }
+.sozinha { display: none; position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); padding: 0 5px; background: var(--verde); border: 2px solid var(--tinta); border-radius: 4px; color: var(--tinta); font-size: 10px; font-weight: 800; line-height: 1.25; text-transform: uppercase; }
+.automatica .sozinha { display: block; }
+.dica { position: absolute; left: 50%; top: calc(var(--st) + 24%); transform: translateX(-50%); padding: 8px 12px; background: var(--papel); border: var(--traco); border-radius: 8px; box-shadow: var(--sombra); display: none; }
+.dica.visivel { display: block; } .dica.visivel ~ .feitos { visibility: hidden; }
+.comandos { margin: 0; display: grid; gap: 5px 14px; font-size: 14.5px; font-weight: 700; line-height: 1.15; }
+.comandos.de-rato { grid-template-columns: 1fr 1fr; }
+.comandos div { display: flex; align-items: center; gap: 7px; } .comandos dd { margin: 0; }
+.comandos dt { flex: none; padding: 1px 7px; background: var(--branco); border: 2px solid var(--tinta); border-radius: 4px; font-weight: 800; white-space: nowrap; }
+/* pintura e cadência do tiro */
+.cores { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
+.cores button { min-width: 0; min-height: 34px; padding: 0; background: var(--cor); }
+.cores .atual::after { content: "✓"; color: var(--branco); font-size: 20px; font-weight: 800; text-shadow: 1px 1px 0 var(--tinta), -1px -1px 0 var(--tinta), 1px -1px 0 var(--tinta), -1px 1px 0 var(--tinta); }
+.cadencias { display: grid; gap: 10px; } .cadencias.apagado { opacity: .5; }
+.cadencia { display: grid; gap: 5px; } .cadencia p { display: flex; align-items: center; gap: 7px; font-size: 17px; } .cadencia small { margin-left: auto; color: var(--fraco); font-size: 13px; font-weight: 700; }
+.fatias { display: grid; grid-template-columns: 1.4fr 1.4fr 1fr 1fr 1fr; gap: 5px; }
+.fatias button { min-width: 0; min-height: 40px; padding: 0 2px; font-size: 14.5px; } .fatias .atual { --f: var(--amarelo); }
 .manete { position: absolute; left: calc(var(--sl) + 20px); top: calc(100% - var(--sb) - 148px); width: 128px; height: 128px; pointer-events: none; opacity: .55; color: var(--branco); border: 4px solid var(--tinta); border-radius: 64px; background: #14101688; box-shadow: inset 0 0 0 3px var(--papel); }
 .manete.ativa { opacity: .95; }
 .manete > .ic { position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; }
@@ -377,26 +414,20 @@ input:focus { outline: 3px solid var(--azul); outline-offset: 1px; }
 
 @media (orientation: landscape) {
   .medidor { top: auto; bottom: 2px; left: 64%; }
-  /* cada polegar com um eixo; as habilidades sobem para o canto direito e o resto vai para a esquerda */
-  .zona.vira { display: block; }
-  .zona:not(.vira) .manete { width: 82px; height: 156px; left: calc(var(--sl) + 34px); top: calc(100% - var(--sb) - 176px); }
-  .zona.vira .manete { width: 156px; height: 82px; left: auto; right: calc(var(--sr) + 34px); top: calc(100% - var(--sb) - 112px); }
-  .zona.vira .manete.ativa { right: auto; }
-  .zona:not(.vira) :is(.s-esquerda, .s-direita), .zona.vira :is(.s-cima, .s-baixo) { display: none; }
-  .gatilhos { top: calc(var(--st) + 12px); bottom: auto; right: calc(var(--sr) + 14px); width: auto; height: auto; display: flex; gap: 10px; }
-  .gatilho { position: relative; inset: auto; width: 82px; height: 82px; }
+  .zona .manete { left: calc(var(--sl) + 34px); top: calc(100% - var(--sb) - 156px); }
+  .zona.gas { right: calc(var(--sr) + 200px); bottom: calc(var(--sb) + 20px); }
+  .zona.gas .manete { left: 8px; top: 0; }
   .topo { right: auto; }
   .placar { margin-right: 0; }
   .radar { right: auto; left: calc(var(--sl) + 10px); top: calc(var(--st) + 96px); }
   .na-ilha .feitos { left: calc(var(--sl) + 128px); top: calc(var(--st) + 104px); }
   .chefe { width: min(300px, 30vw); }
+  .dica { left: auto; right: calc(var(--sr) + 14px); top: calc(var(--st) + 10px); max-width: calc(100vw - 330px); transform: none; }
 }
 @media (orientation: landscape) and (max-width: 760px) {
-  .gatilhos { gap: 6px; right: calc(var(--sr) + 10px); } .gatilho { width: 72px; height: 72px; } .gatilho small { font-size: 9px; }
   .chefe { top: calc(var(--st) + 86px); width: 40vw; }
   #painel.com-chefe :is(.aviso, .premio) { top: calc(var(--st) + 151px); }
   #painel.com-chefe .aviso.visivel ~ .premio { top: calc(var(--st) + 200px); }
-  .com-chefe .altimetro { top: 41%; left: calc(var(--sl) + 128px); }
 }
 @media (orientation: portrait) {
   .chefe { top: calc(var(--st) + 92px); width: min(340px, 90vw); }
@@ -408,6 +439,8 @@ input:focus { outline: 3px solid var(--azul); outline-offset: 1px; }
   .grito { top: 39%; }
   .ameaca { bottom: calc(var(--sb) + 214px); }
   .altimetro { left: calc(var(--sl) + 14px); top: 46%; }
+  .dica { left: calc(var(--sl) + 10px); top: calc(var(--st) + 130px); transform: none; }
+  .na-ilha .dica { top: calc(var(--st) + 84px); max-width: calc(100vw - 150px); }
 }
 @media (orientation: landscape) and (max-width: 700px) { .ameaca { font-size: 14px; padding-inline: 12px; } .chefe b { font-size: 15px; } .chefe span { font-size: 12px; } }
 @media (max-height: 460px) {
@@ -422,11 +455,15 @@ input:focus { outline: 3px solid var(--azul); outline-offset: 1px; }
   .contagem { font-size: 92px; }
 }
 @media (hover: hover) and (pointer: fine) {
-  .zona { display: none; }
-  .g-a::after, .g-b::after, .g-p::after { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 800; color: var(--papel); }
-  .g-a::after { content: "Z"; } .g-b::after { content: "X"; } .g-p::after { content: "C"; }
-  .gatilho .icone { margin-top: -8px; }
+  .zona, .zona.gas { display: none; }
+  .dica, .na-ilha .dica { inset: auto auto 14px 50%; transform: translateX(-50%); max-width: none; }
+  .gatilhos { inset: calc(var(--st) + 12px) calc(var(--sr) + 14px) auto auto; width: auto; height: auto; display: flex; flex-direction: row; gap: 10px; }
+  .gatilho { position: relative; inset: auto; width: 82px; height: 82px; }
+  .cursor-preso { cursor: none; }
+  .g-a::after, .g-b::after, .g-p::after { position: absolute; bottom: -29px; left: 50%; transform: translateX(-50%); padding: 0 6px; background: var(--papel); border: 2px solid var(--tinta); border-radius: 4px; font-size: 11px; font-weight: 800; line-height: 1.4; color: var(--tinta); }
+  .g-a::after { content: "CLIQUE"; } .g-b::after { content: "DIREITO"; } .g-p::after { content: "ESPAÇO"; }
 }
+@media (max-height: 340px) { .meio .comandos { display: none; } }
 @media (max-width: 350px) {
   .gatilhos { width: 158px; right: calc(var(--sr) + 8px); } .gatilho { width: 76px; height: 76px; } .g-p { right: 41px; bottom: 74px; }
   .manete { left: calc(var(--sl) + 10px); }
@@ -442,3 +479,5 @@ input:focus { outline: 3px solid var(--azul); outline-offset: 1px; }
 #carga { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); transform: translateX(-50%); z-index: 9; padding: 6px 14px; border: var(--traco); box-shadow: var(--sombra); background: var(--papel); color: var(--tinta); font: 800 16px/1.2 Saira, sans-serif; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; }
 #jogo.chegando ~ #carga { opacity: 1; visibility: visible; transition: opacity .3s .5s; }
 #jogo.chegando ~ #carga.falhou { pointer-events: auto; background: var(--vermelho); color: var(--branco); }
+@media (hover: hover) and (pointer: fine) and (orientation: portrait) { .gatilhos { top: calc(var(--st) + 226px); } }
+@media (max-width: 760px) and (hover: none) { .ameaca { margin-left: -34px; } }

@@ -4,12 +4,14 @@ import { FOLEGO, apontar, explodir, inteira, intocavel, limitar, soldar, voltar 
 import { moverBichos } from './bichos.js';
 import { acionar, cair, moverTiros, puxarCabos, resolverChao, rolar, sugar } from './combate.js';
 import { ARMAS, PERKS, armaPorId, perkPorId } from './dados/armas.js';
-import { NAVES, PECAS, navePorId } from './dados/naves.js';
+import { CORES, NAVES, PECAS, navePorId } from './dados/naves.js';
 import { criarPista } from './pista.js';
 import { pilotar, sortearRota } from './robo.js';
 import { premiar, sortearRaro } from './tesouro.js';
 import { CRUZEIRO, trombar, voar } from './voo.js';
 
+// o comando de quem não mexe em nada: vira, sobe, acelera, rola, armas e perk
+export const SOLTO = { d: 0, h: 0, g: 0, r: 0, a: false, b: false, p: false };
 export const PASSO = 1 / 60;
 export const TOTAL = 8;
 export const LARGADA = 3.6;
@@ -18,21 +20,21 @@ const NOMES = ['Zé Ferrugem', 'Dona Biela', 'Parafuso', 'Lata Velha', 'Tia Sold
 
 // deixa só o que existe; o que não existe vira o padrão da nave
 export function montagem(pedido) {
-  const { nave, armas, perk } = pedido ?? {};
+  const { nave, armas, perk, cor } = pedido ?? {};
   const n = navePorId(nave) ?? NAVES[0];
-  return { nave: n.id, armas: n.encaixes.map((_, i) => (armaPorId(armas?.[i]) ? armas[i] : n.armas[i])), perk: perkPorId(perk) ? perk : 'nitro' };
+  return { nave: n.id, armas: n.encaixes.map((_, i) => (armaPorId(armas?.[i]) ? armas[i] : n.armas[i])), perk: perkPorId(perk) ? perk : 'nitro', cor: Number.isInteger(cor) && CORES[cor] ? cor : -1 };
 }
 
 function criarNave({ id, nome, robo = false, ...m }) {
-  const { nave, armas, perk } = montagem(m);
+  const { nave, armas, perk, cor } = montagem(m);
   const j = {
-    id, nome, robo, nave, armas, perk, dados: navePorId(nave), ajuste: 1, embalo: 0,
+    id, nome, robo, nave, armas, perk, cor, dados: navePorId(nave), ajuste: 1, embalo: 0,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0, eixos: { f: [1, 0, 0], u: [0, 1, 0], r: [0, 0, 1] },
-    vida: PECAS.map(() => 1), forca: PECAS.map(() => 1), casco: 1, massa: 1, leme: 0, sobe: 0, altura: CRUZEIRO, nivel: CRUZEIRO, taxa: 0, base: undefined, folego: 40, puxao: 0, noAr: false, contra: false,
+    vida: PECAS.map(() => 1), forca: PECAS.map(() => 1), casco: 1, massa: 1, leme: 0, sobe: 0, altura: CRUZEIRO, nivel: CRUZEIRO, taxa: 0, nariz: 0, gas: 0, rolo: 0, base: undefined, folego: 40, puxao: 0, noAr: false, contra: false,
     raro: [0, 0], elem: armas.map((a) => armaPorId(a).elem ?? ''), fogo: 0, acido: 0, frio: 0,
     turbo: 0, vacuo: 0, fraca: 0, imune: 0, escorrega: 0, escudo: 0, graca: 0, protegida: 0,
     recarga: [0, 0], recargaMax: [1, 1], rajada: [0, 0], rajadaEm: [0, 0], carga: [0, 0], feixe: [0, 0], mira: [0, 0], visa: [0, 0],
-    entrada: { d: 0, h: 0, a: false, b: false, p: false }, toque: { a: false, b: false, p: false }, segurava: false,
+    entrada: { ...SOLTO }, toque: { a: false, b: false, p: false }, segurava: false,
     estado: 'voando', espera: 0, virada: 0, marco: -Infinity, marcoEm: 0, autor: 0, autorEm: -99,
     fita: 0, amostra: 0, m: 0, lado: 0, dx: 1, dz: 0, larga: 20, prog: 0, dist: 0, volta: 0, lugar: 1, chegada: 0, quedas: 0, abates: 0,
     rota: [], manha: { lado: 0, pericia: 1, pensa: 0 },
@@ -176,7 +178,7 @@ function vacuo(m, j) {
 // nave virada, presa ou andando para trás: recomeça sem precisar pedir
 function vigiar(m, j, dt) {
   j.virada = j.eixos.u[1] < 0.1 ? j.virada + dt : 0;
-  if (m.pista.arena) { if (m.fase !== 'corrida' || Math.hypot(j.vx, j.vz) > 7) j.marcoEm = m.tempo; if (j.virada > 1.3 || m.tempo - j.marcoEm > 3) { j.protegida = 0; explodir(m, j, 'presa'); } return; }
+  if (m.pista.arena) { if (m.fase !== 'corrida' || Math.hypot(j.vx, j.vy, j.vz) > 7) j.marcoEm = m.tempo; if (j.virada > 1.3 || m.tempo - j.marcoEm > 3) { j.protegida = 0; explodir(m, j, 'presa'); } return; }
   if (j.dist > j.marco + 12) { j.marco = j.dist; j.marcoEm = m.tempo; }
   if (m.fase !== 'corrida' || j.chegada) return;
   if (j.virada > 1.3 || m.tempo - j.marcoEm > 4) { j.protegida = 0; explodir(m, j, 'presa'); }
@@ -248,5 +250,5 @@ export function entregar(m, id, robo) {
   const j = naveDe(m, id);
   if (!j) return;
   j.robo = robo;
-  if (!robo) Object.assign(j.entrada, { d: 0, h: 0, a: false, b: false, p: false });
+  Object.assign(j.entrada, SOLTO); // o robô não herda o que ficou apertado
 }

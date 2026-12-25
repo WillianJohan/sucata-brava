@@ -6,7 +6,9 @@ import { EFEITO_PECA, NOME_PECA, PECAS } from '../../nucleo/dados/naves.js';
 import { CELA } from '../../nucleo/pista.js';
 import { corDe } from '../cena/naves.js';
 import { atributo, el, estilo, liga, texto } from './comum.js';
+import { comandos, temRato } from './comandos.js';
 import { icone } from './icones.js';
+import { criarMira } from './mira.js';
 
 // a nave vista de cima, bico para cima; uma forma por peça
 const DESENHO = {
@@ -17,7 +19,7 @@ const CASCO = 'M22 23h16l2 6v22l-4 4H24l-4-4V29z';
 const OITAVADO = '30,4 70,4 96,30 96,70 70,96 30,96 4,70 4,30';
 const MIOLO = '33,12 67,12 88,33 88,67 67,88 33,88 12,67 12,33';
 const estadoDaPeca = (parte) => (parte <= 0 ? 'fora' : parte < 0.45 ? 'ruim' : parte < 0.8 ? 'meio' : 'boa');
-const ALTO = 12, ALTO_ILHA = 100, CRUZEIRO = 3.2; // faixa do indicador de altura, em metros
+const ALTO = 12, CRUZEIRO = 3.2; // faixa do indicador de altura, em metros
 const ALCANCE = 170, RADAR = 104; // metros do meio à beira do radar; tamanho em px
 const MASCULINAS = new Set(['laser', 'plasma', 'misseis', 'canhao', 'arpao', 'pulso', 'serra', 'ralo']);
 const RARO = ['comum', 'incomum', ['rara', 'raro'], ['épica', 'épico'], ['lendária', 'lendário']];
@@ -130,6 +132,7 @@ export function criarPainel(raiz, controles, acoes) {
   const marca = el('i', { class: 'marca-alt' }), metros = el('b');
   marca.append(metros);
   const cruzeiro = el('i', { class: 'cruzeiro' });
+  cruzeiro.style.bottom = `${(CRUZEIRO / ALTO) * 100}%`;
   const altimetro = el('div', { class: 'altimetro', 'aria-label': 'Altura' }, el('div', { class: 'escala' }, cruzeiro, marca), el('small', {}, 'ALT'));
   const atalho = el('div', { class: 'atalho' });
   const trilho = el('div', { class: 'trilho' });
@@ -137,24 +140,25 @@ export function criarPainel(raiz, controles, acoes) {
   const feitos = el('div', { class: 'feitos' }, el('p'), el('p'), el('p'));
   // setas na beira da tela: três de inimigo e uma do monstro
   const setas = [0, 1, 2, 3].map((i) => el('i', { class: `beira${i === 3 ? ' do-chefe' : ''}` }, icone(i === 3 ? 'caveira' : 'cima')));
-  // em pé, só a da esquerda aparece e faz tudo; deitado, uma para cada polegar
-  const [zona, zonaVira] = [['', (deitado) => (deitado ? 'h' : 'dh')], [' vira', () => 'd']].map(([classe, eixos]) => {
+  // em pé ou deitado é igual: um polegar pilota, o outro atira e tem o acelerador ao lado
+  const zonas = [['', ['d', 'h']], [' gas', ['', 'g'], true]].map(([classe, eixos, presa]) => {
     const manete = el('div', { class: 'manete' }, ['cima', 'baixo', 'esquerda', 'direita'].map((d) => icone(d, `s-${d}`)), el('i', { class: 'pino' }));
     const no = el('div', { class: `zona${classe}` }, manete);
-    controles.direcional(no, manete, eixos);
+    controles.direcional(no, manete, eixos, presa);
     return no;
   });
   const botoes = ['a', 'b', 'p'].map((q) => {
     const figura = el('span', { class: 'icone' }), nome = el('small'), selo = el('span', { class: 'elem' });
     const no = el('div', { class: `gatilho g-${q}`, role: 'button', 'aria-label': q === 'p' ? 'Perk' : `Arma ${q === 'a' ? 1 : 2}` });
     no.innerHTML = `<svg class="aro" viewBox="0 0 100 100" aria-hidden="true"><polygon class="sombra" points="${OITAVADO}" transform="translate(4 4)"/><polygon class="base" points="${OITAVADO}"/><polygon class="raro" points="${OITAVADO}"/><polygon class="recarga" pathLength="100" stroke-dasharray="0 100" points="${MIOLO}"/><polygon class="carga" pathLength="100" stroke-dasharray="0 100" points="${MIOLO}"/></svg>`;
-    no.append(figura, nome, selo);
+    no.append(figura, nome, selo, el('span', { class: 'sozinha' }, 'auto'));
     controles.botao(no, q);
     return { no, figura, nome, selo, aro: no.querySelector('.raro'), recarga: no.querySelector('.recarga'), carga: no.querySelector('.carga'), cheia: 0 };
   });
   const pausa = el('button', { class: 'pausa', type: 'button', 'aria-label': 'Pausa', ao: () => acoes.pausar() }, icone('pausa'));
   const nomes = el('div', { class: 'nomes' });
-  raiz.replaceChildren(critico, perigo, nomes, ...setas, zona, zonaVira,
+  const mira = criarMira(controles.guia), dica = el('div', { class: 'dica' });
+  raiz.replaceChildren(critico, perigo, nomes, ...mira.nos, ...setas, ...zonas, dica,
     el('div', { class: 'topo' }, placar, el('div', { class: 'estado' }, silhueta, ...males.map((x) => x.no)), pausa),
     trilho, chefe, radar, feitos, altimetro, obstaculo, atalho, aviso, premio, grito, contagem, ameaca, el('div', { class: 'gatilhos' }, botoes[2].no, botoes[1].no, botoes[0].no));
   medidor();
@@ -163,7 +167,6 @@ export function criarPainel(raiz, controles, acoes) {
   // o que some sozinho: nó -> quando
   const prazos = new Map();
   const mostrar = (no, tempo) => { no.classList.add('visivel'); prazos.set(no, performance.now() + tempo * 1000); };
-  let teto = ALTO;
   let luta = null; // o monstro de agora: quando chegou e a vida que tinha inteiro
   const tela = {}, outros = [], postos = [];
 
@@ -181,7 +184,7 @@ export function criarPainel(raiz, controles, acoes) {
     const k = Math.min((meioX - 58) / Math.abs(s || 1e-6), (meioY - (c > 0 ? (deitado ? 92 : 232) : (deitado ? 60 : 250))) / Math.abs(c || 1e-6));
     const px = meioX + s * k;
     let py = meioY - c * k;
-    if (deitado) { if (px > largura - 285 && py < 122) py = 122; else if (px < 130 && py < 200) py = 200; } // embaixo dos botões e do radar
+    if (deitado) { if (temRato() ? px > largura - 285 && py < 150 : px > largura - 285 && py > alturaTela - 215) py = temRato() ? 150 : alturaTela - 215; else if (px < 130 && py < 200) py = 200; } // embaixo dos botões e do radar
     else if (px > largura - 225 && py > alturaTela - 215) py = alturaTela - 215; // por cima dos botões
     estilo(no, 'transform', `translate(${Math.round(px)}px,${Math.round(py)}px) rotate(${Math.round(a * 57.3)}deg)`);
     liga(no, 'visivel', true);
@@ -246,8 +249,6 @@ export function criarPainel(raiz, controles, acoes) {
       pontos = new Map(); etiquetas = new Map();
       const arena = !!m.pista.arena;
       liga(raiz, 'na-ilha', arena);
-      teto = arena ? ALTO_ILHA : ALTO;
-      estilo(cruzeiro, 'bottom', `${(CRUZEIRO / teto) * 100}%`);
       ilha = arena ? pintarIlha(m.pista) : null;
       radar.width = radar.height = RADAR * Math.min(2, devicePixelRatio || 1);
       desenhado = 0; luta = null;
@@ -267,6 +268,10 @@ export function criarPainel(raiz, controles, acoes) {
       for (const no of [aviso, premio, grito, ...feitos.children]) no.classList.remove('visivel');
       for (const no of setas) liga(no, 'visivel', false);
       prazos.clear();
+      controles.livre = arena;
+      dica.replaceChildren(comandos(arena && acoes.arrasta()));
+      dica.classList.remove('visivel');
+      if (acoes.ensinar()) mostrar(dica, 9);
       texto(contagem, '');
     },
     avisar(titulo, detalhe = '', tipo = '', tempo = 1.6) {
@@ -291,6 +296,7 @@ export function criarPainel(raiz, controles, acoes) {
         feitos.prepend(linha);
         mostrar(linha, 3);
       }
+      if ((e.t === 'acerto' || e.t === 'bicho') && e.a === j.id) mira.acertou();
       if (e.q !== j.id) return;
       if (e.t === 'premio') {
         const [a, b, c] = fraseDoPremio(armaPorId(e.arma), e.raro, e.elem);
@@ -326,7 +332,7 @@ export function criarPainel(raiz, controles, acoes) {
       atributo(casco, 'class', `casco ${fora ? 'fora' : estadoDaPeca(Math.max(0.01, vivo))}`);
       for (const x of males) liga(x.no, 'visivel', !fora && j[x.campo] > 0);
       liga(critico, 'ligado', !fora && vivo < 0.3);
-      estilo(marca, 'bottom', `${Math.round(Math.max(0, Math.min(1, j.altura / teto)) * 100)}%`);
+      estilo(marca, 'bottom', `${Math.round(Math.max(0, Math.min(1, j.altura / ALTO)) * 100)}%`);
       texto(metros, String(Math.round(Math.max(0, j.altura))));
       for (let i = 0; i < 2; i++) {
         const b = botoes[i], arma = armaPorId(j.armas[i]), elem = j.elem[i] || '';
@@ -334,6 +340,7 @@ export function criarPainel(raiz, controles, acoes) {
         trocarIcone(b.selo, elem);
         if (elem) estilo(b.selo, '--cor', ELEMENTOS[elem].cor);
         estilo(b.aro, 'stroke', RARIDADES[j.raro[i]].cor);
+        liga(b.no, 'automatica', acoes.sozinha(i));
         liga(b.no, 'pronta', armaPronta(j, i)); liga(b.no, 'perdida', !armaPresa(j, i));
         const falta = j.recargaMax[i] ? Math.max(0, Math.min(1, j.recarga[i] / j.recargaMax[i])) : 0;
         atributo(b.recarga, 'stroke-dasharray', `${Math.round((1 - falta) * 100)} 100`);
@@ -406,6 +413,7 @@ export function criarPainel(raiz, controles, acoes) {
       }
       while (ns < 3) liga(setas[ns++], 'visivel', false);
       monstro(m, j, palco, largura, alturaTela);
+      mira.atualizar(m, j, palco);
       if (arena && agora - desenhado > 100) { desenhado = agora; desenharRadar(m, j); }
     },
   };
