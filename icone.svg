@@ -1,16 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <path fill="#181b1f" d="M12 0h40l12 12v40L52 64H12L0 52V12z"/>
-  <path fill="none" stroke="#e0a030" stroke-width="1.5" d="M13.5 3.5h37L60.500 13.500v37l-10 10h-37l-10-10v-37z"/>
-  <!-- nave de frente: asas, dois motores, casco chapeado e visor -->
-  <path fill="#6d7278" d="M4 39l15-8 4 5-17 8zM60 39l-15-8-4 5 17 8z"/>
-  <path fill="#a9adb0" d="M20 24l7-7h10l7 7 3 13-8 9H25l-8-9z"/>
-  <path fill="#80858b" d="M32 17h5l7 7 3 13-8 9h-7z"/>
-  <path fill="#181b1f" d="M24 27h16l-2 6H26z"/>
-  <path fill="#e0a030" d="M26 29h12l-.8 2.5H26.800z"/>
-  <g fill="#3b4046" stroke="#c9ccce" stroke-width="1.5">
-    <path d="M12 33h7l4 4v8l-4 4h-7l-4-4v-8zM45 33h7l4 4v8l-4 4h-7l-4-4v-8z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- raios de quadrinho; o quadrado vai até a borda porque o celular arredonda sozinho -->
+  <path fill="#ffc21f" d="M0 0h512v512H0z"/>
+  <path fill="#ff8a1c" d="M256 270 0 20V130zM256 270 90 0H200zM256 270 312 0H422zM256 270 512 20V130zM256 270 512 240V350zM256 270 0 240V350zM256 270 0 512V450zM256 270 512 512V450zM256 270 110 512H220zM256 270 292 512H402z"/>
+  <g stroke="#140c12" stroke-width="17" stroke-linejoin="round" stroke-linecap="round">
+    <!-- asas -->
+    <path fill="#d81f2a" d="M176 238 34 176 22 232 160 318zM336 238 478 176 490 232 352 318z"/>
+    <path fill="#fff4d8" d="M96 203 34 176 22 232 84 270zM416 203 478 176 490 232 428 270z"/>
+    <!-- aleta e casco -->
+    <path fill="#fff4d8" d="M232 150 244 66H268L280 150z"/>
+    <path fill="#f5303a" d="M196 142H316L372 246 344 366 296 404H216L168 366 140 246z"/>
+    <!-- visor zangado -->
+    <path fill="#140c12" d="M168 214 256 246 344 214 326 296 256 312 186 296z"/>
+    <path fill="#3fdcff" stroke-width="9" d="M190 236 242 256 238 288 202 280zM322 236 270 256 274 288 310 280z"/>
+    <!-- dentes da grade -->
+    <path fill="#fff4d8" stroke-width="13" d="M200 336H312L294 380H218z"/>
+    <path fill="none" stroke-width="10" d="M228 338V378M256 338V378M284 338V378"/>
+    <!-- motores -->
+    <circle cx="112" cy="336" r="68" fill="#5b5668"/><circle cx="400" cy="336" r="68" fill="#5b5668"/>
+    <circle cx="112" cy="336" r="38" fill="#ff7a1a"/><circle cx="400" cy="336" r="38" fill="#ff7a1a"/>
   </g>
-  <path fill="#e0a030" d="M13 38h5l2 2v3l-2 2h-5l-2-2v-3zM46 38h5l2 2v3l-2 2h-5l-2-2v-3z"/>
-  <path fill="#e9e2d0" d="M29 46h6l-1 5h-4z"/>
-  <path fill="none" stroke="#181b1f" stroke-width="1" d="M22 39h20M32 33v13"/>
+  <circle cx="112" cy="336" r="17" fill="#fff0a0"/><circle cx="400" cy="336" r="17" fill="#fff0a0"/>
+  <!-- brilho e remendo -->
+  <path fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="11" stroke-linecap="round" d="M212 164H262M64 316A54 54 0 0 1 90 288M352 316A54 54 0 0 1 378 288"/>
+  <path fill="#9c1420" d="M300 158 316 158 352 226 330 216z"/>
 </svg>
